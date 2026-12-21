@@ -1,0 +1,49 @@
+name: Build portfolio PDFs
+
+# Regenerates downloads/*.pdf whenever the site itself (assets/), its brand files
+# (brand/) or the generator (scripts/) change. The PDFs are committed back to the
+# same branch, which makes Vercel redeploy with the up-to-date files.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'assets/**'
+      - 'brand/**'
+      - 'scripts/**'
+      - '.github/workflows/build-pdfs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pdfs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pdfs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Show Chrome version
+        run: google-chrome --version
+
+      - name: Generate PDFs from the site
+        run: node scripts/build-pdfs.mjs
+
+      - name: Commit updated PDFs
+        run: |
+          if [ -n "$(git status --porcelain downloads)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add downloads/*.pdf
+            git commit -m "chore: regenerate portfolio PDFs from the site"
+            git push
+          else
+            echo "PDFs already up to date"
+          fi
